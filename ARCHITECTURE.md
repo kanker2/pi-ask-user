@@ -2,7 +2,7 @@
 
 ## Goal
 
-A pi coding agent extension that registers an `ask_user_question` tool. When the LLM calls it,
+A pi coding agent extension that registers an `ask_user` tool. When the LLM calls it,
 execution pauses and an interactive TUI is shown to the user. The user answers the questions and
 the answers are returned to the LLM as a structured object heavily, inspired by the Claude Code
 `AskUserQuestion` tool.
@@ -12,7 +12,7 @@ the answers are returned to the LLM as a structured object heavily, inspired by 
 ## Project Structure
 
 ```
-pi-askuserquestion/
+pi-ask-user/
 ├── package.json
 ├── package-lock.json
 ├── node_modules/
@@ -39,7 +39,7 @@ pi-askuserquestion/
 
 ```json
 {
-  "name": "pi-askuserquestion",
+  "name": "pi-ask-user",
   "version": "1.0.0",
   "type": "module",
   "scripts": {
@@ -421,7 +421,7 @@ export default function (pi: ExtensionAPI) {
     if (!ctx.hasUI) return;
 
     pi.registerTool({
-      name:        "ask_user_question",
+      name:        "ask_user",
       label:       "Ask User",
       description: `Ask the user 1–4 clarifying questions before proceeding.
 Use when multiple valid approaches exist and you need the user's preference.
@@ -463,7 +463,7 @@ The header field is a short label (max 12 chars) shown in the tab bar.`,
           .map(q => q.header)
           .join(", ");
         return new Text(
-          theme.fg("toolTitle", theme.bold("ask_user_question ")) +
+          theme.fg("toolTitle", theme.bold("ask_user ")) +
           theme.fg("muted", headers),
           0, 0
         );

@@ -6,18 +6,20 @@ import { validateUniqueness } from "./validate.ts";
 
 export default function (pi: ExtensionAPI) {
   pi.registerTool({
-    name: "ask_user_question",
+    name: "ask_user",
     label: "Ask User",
-    description: `Ask the user 1–4 clarifying questions before proceeding.
+    description: `Ask the user 1–4 structured questions and wait for answers.
 Use this tool to:
-1. Clarify ambiguous instructions
-2. Get the user's preference between valid approaches
-3. Make decisions on implementation choices
-4. Offer choices about what direction to take
+0. Clarify ambiguous instructions
+1. Get preferences between valid approaches
+2. Diagnose knowledge, requirements, or constraints
+3. Run learning checks, surveys, or other questionnaires
+4. Collect choices before proceeding
 Each question must have 2–4 options. Users can always select "Other" to type a free-text answer, so do not include an "Other" option yourself.
 Option labels should be concise (1–5 words).
 Set multiSelect: true when more than one option can validly apply at the same time.
 The header field is a short label (max 12 characters) used in the tab bar when showing multiple questions.
+Optionally provide title to name the questionnaire in persistent logs.
 If you recommend a specific option, make that the first option in the list and add "(Recommended)" at the end of the label.
 Always use this tool instead of asking questions in plain text — it provides a structured, interactive UI.`,
 
@@ -30,6 +32,7 @@ Always use this tool instead of asking questions in plain text — it provides a
         return {
           content: [{ type: "text", text: `Error: ${validationError}` }],
           details: {
+            title: params.title,
             questions: params.questions,
             answers: {},
             cancelled: true,
@@ -40,16 +43,17 @@ Always use this tool instead of asking questions in plain text — it provides a
       if (!ctx.hasUI) {
         // Non-interactive session — deregister so the LLM won't try again
         pi.setActiveTools(
-          pi.getActiveTools().filter((name) => name !== "ask_user_question"),
+          pi.getActiveTools().filter((name) => name !== "ask_user"),
         );
         return {
           content: [
             {
               type: "text",
-              text: "Error: ask_user_question requires an interactive session. The tool has been disabled for this session.",
+              text: "Error: ask_user requires an interactive session. The tool has been disabled for this session.",
             },
           ],
           details: {
+            title: params.title,
             questions: params.questions,
             answers: {},
             cancelled: true,
@@ -66,6 +70,7 @@ Always use this tool instead of asking questions in plain text — it provides a
         return {
           content: [{ type: "text", text: "User cancelled" }],
           details: {
+            title: params.title,
             questions: params.questions,
             answers: {},
             cancelled: true,
@@ -73,6 +78,10 @@ Always use this tool instead of asking questions in plain text — it provides a
         };
       }
 
+      const details =
+        params.title === undefined
+          ? result
+          : { ...result, title: params.title };
       const summaryLines = result.questions.map(
         (q) =>
           `"${q.question}" = "${result.answers[q.question] ?? "(no answer)"}"`,
@@ -80,7 +89,7 @@ Always use this tool instead of asking questions in plain text — it provides a
 
       return {
         content: [{ type: "text", text: summaryLines.join("\n") }],
-        details: result satisfies Result,
+        details: details satisfies Result,
       };
     },
 

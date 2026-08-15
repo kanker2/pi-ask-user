@@ -34,6 +34,12 @@ export const QuestionSchema = Type.Object({
 });
 
 export const InputSchema = Type.Object({
+  title: Type.Optional(
+    Type.String({
+      description:
+        "Optional name shown when the questions are logged as a questionnaire",
+    }),
+  ),
   questions: Type.Array(QuestionSchema, {
     minItems: 1,
     maxItems: 4,
@@ -53,6 +59,8 @@ export type Question = Static<typeof QuestionSchema>;
 //   Cancelled:           key absent from answers; cancelled: true
 
 export const ResultSchema = Type.Object({
+  title: Type.Optional(Type.String()),
+
   // Pass-through so renderResult has headers + option descriptions without
   // re-parsing the LLM input.
   questions: Type.Array(QuestionSchema),

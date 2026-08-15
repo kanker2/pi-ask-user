@@ -1,7 +1,7 @@
 {
-  "name": "pi-askuserquestion",
+  "name": "pi-ask-user",
   "version": "1.0.0",
-  "description": "AskUserQuestion tool for pi coding agent",
+  "description": "Structured question tool for pi coding agent",
   "type": "module",
   "packageManager": "pnpm@10.30.1",
   "scripts": {

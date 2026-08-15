@@ -1,8 +1,8 @@
-# pi-askuserquestion
+# pi-ask-user
 
-A [pi coding agent](https://github.com/badlogic/pi-mono) extension that gives the LLM a structured, interactive way to ask you questions — instead of guessing or rambling, the agent pauses, presents choices, and waits for your answer.
+A [pi coding agent](https://github.com/badlogic/pi-mono) extension that gives the LLM a structured, interactive way to ask questions — for clarification, preferences, diagnosis, learning checks, and surveys.
 
-Heavily inspired by the [`AskUserQuestion`](https://platform.claude.com/docs/en/agent-sdk/user-input#question-format) tool in Claude Code. Credit where it's due.
+The tool pauses, presents choices, and waits for answers. It only collects responses; it does not score or correct them.
 
 ---
 
@@ -33,7 +33,7 @@ Heavily inspired by the [`AskUserQuestion`](https://platform.claude.com/docs/en/
 ## Install
 
 ```bash
-pi install git:github.com/ghoseb/pi-askuserquestion
+pi install git:github.com/<your-github-user>/pi-ask-user
 ```
 
 ---
@@ -50,7 +50,7 @@ Help me scaffold a new web app. Ask me what you need to know first.
 I want to refactor this module. Ask me about my preferences before making changes.
 ```
 
-The LLM will call `ask_user_question` with structured questions. You answer in the TUI. The answers are returned to the LLM and it continues.
+The LLM will call `ask_user` with structured questions. You answer in the TUI. The answers are returned to the LLM and it continues.
 
 ---
 
@@ -60,6 +60,7 @@ The LLM calls the tool with this shape:
 
 ```typescript
 {
+  title?: string;            // Optional name for persistent logs
   questions: Array<{
     question: string;       // Full question text
     header: string;         // Short tab label (max 12 chars)
