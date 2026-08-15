@@ -33,7 +33,7 @@ The tool pauses, presents choices, and waits for answers. It only collects respo
 ## Install
 
 ```bash
-pi install git:github.com/<your-github-user>/pi-ask-user
+pi install git:github.com/kanker2/pi-ask-user
 ```
 
 ---
