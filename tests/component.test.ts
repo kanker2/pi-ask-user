@@ -789,6 +789,45 @@ describe("full round-trip", () => {
   });
 });
 
+// ── option details ────────────────────────────────────────────────────────────
+
+describe("option details", () => {
+  it("Tab adds detail to a single-select option", () => {
+    let resolved: Result | null = null;
+    const c = make([singleSelect], (r) => {
+      resolved = r;
+    });
+
+    c.handleInput(INPUT.tab);
+    for (const ch of "primary database") c.handleInput(ch);
+    c.handleInput(INPUT.enter);
+
+    expect(resolved?.answers["Which database should we use?"]).toBe(
+      "PostgreSQL (primary database)",
+    );
+  });
+
+  it("Tab adds detail to focused multi-select option", () => {
+    let resolved: Result | null = null;
+    const c = make([multiSelectQ], (r) => {
+      resolved = r;
+    });
+
+    c.handleInput(INPUT.tab);
+    for (const ch of "OAuth") c.handleInput(ch);
+    c.handleInput(INPUT.enter); // save detail and select Auth
+    expect(c.render(80).some((l) => l.includes('↳ "OAuth"'))).toBe(true);
+
+    c.handleInput(INPUT.down);
+    c.handleInput(INPUT.space); // select Search
+    c.handleInput(INPUT.enter); // confirm
+
+    expect(resolved?.answers["Which features should we implement?"]).toBe(
+      "Auth (OAuth), Search",
+    );
+  });
+});
+
 // ── multi-select + free-text combined ────────────────────────────────────────
 
 describe("multi-select + free-text combined", () => {

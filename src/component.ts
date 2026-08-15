@@ -27,8 +27,12 @@ interface QuestionState {
   selectedIndices: Set<number>;
   /** Whether the user has confirmed this question */
   confirmed: boolean;
-  /** Free-text answer typed by the user; null = free-text not chosen */
+  /** Free-text answer typed via "Other"; null = none */
   freeTextValue: string | null;
+  /** Details keyed by regular option index */
+  details: Map<number, string>;
+  /** Option index currently being edited; last index = "Other" */
+  editingIndex: number | null;
   /** Whether the inline Editor is currently active */
   inEditMode: boolean;
 }
@@ -70,6 +74,8 @@ export class AskUserQuestionComponent implements Component {
       selectedIndices: new Set<number>(),
       confirmed: false,
       freeTextValue: null,
+      details: new Map<number, string>(),
+      editingIndex: null,
       inEditMode: false,
     }));
 
@@ -272,15 +278,29 @@ export class AskUserQuestionComponent implements Component {
         add(`${prefix} ${check} ${t.fg(labelColor, `${i + 1}. ${opt.label}`)}`);
       }
 
-      // Description (if present, not for "Type your own answer...")
-      if (!isOther && opt.description) {
+      // Description and saved detail (not for "Type your own answer...")
+      if (!isOther) {
         const indent = q.multiSelect ? "       " : "     ";
-        const wrapped = wrapTextWithAnsi(
-          t.fg("muted", opt.description),
-          width - indent.length,
-        );
-        for (const line of wrapped) {
-          add(`${indent}${line}`);
+        if (opt.description) {
+          const wrapped = wrapTextWithAnsi(
+            t.fg("muted", opt.description),
+            width - indent.length,
+          );
+          for (const line of wrapped) {
+            add(`${indent}${line}`);
+          }
+        }
+
+        const detail = state.details.get(i);
+        if (
+          detail !== undefined &&
+          !(state.inEditMode && state.editingIndex === i)
+        ) {
+          const preview = truncateToWidth(
+            detail,
+            Math.max(1, width - indent.length - 4),
+          );
+          add(`${indent}${t.fg("dim", `↳ "${preview}"`)}`);
         }
       }
     }
@@ -288,7 +308,8 @@ export class AskUserQuestionComponent implements Component {
     // Inline editor (when in edit mode)
     if (state.inEditMode) {
       add("");
-      add(t.fg("muted", " Your answer:"));
+      const editingOther = state.editingIndex === q.options.length;
+      add(t.fg("muted", editingOther ? " Your answer:" : " Details:"));
       const editorLines = this.editor.render(width - 4);
       for (const line of editorLines) {
         add(` ${line}`);
@@ -307,9 +328,9 @@ export class AskUserQuestionComponent implements Component {
       if (onOther) {
         actionHint = "Space/Tab open editor";
       } else if (q.multiSelect) {
-        actionHint = "Space toggle · Enter confirm";
+        actionHint = "Space toggle · Tab details · Enter confirm";
       } else {
-        actionHint = "Enter select";
+        actionHint = "Enter select · Tab details";
       }
       add(t.fg("dim", ` ↑↓ navigate · ${actionHint}${tabHint} · Esc cancel`));
     }
@@ -356,18 +377,29 @@ export class AskUserQuestionComponent implements Component {
     add(t.fg("dim", " ←→ switch tabs · Esc cancel"));
   }
 
+  private formatOptionAnswer(
+    q: Question,
+    state: QuestionState,
+    index: number,
+  ): string {
+    const label = q.options[index].label;
+    const detail = state.details.get(index);
+    return detail === undefined ? label : `${label} (${detail})`;
+  }
+
   private getAnswerText(q: Question, state: QuestionState): string | null {
     if (!state.confirmed) return null;
     if (q.multiSelect) {
       const labels = [...state.selectedIndices]
         .sort((a, b) => a - b)
-        .map((idx) => q.options[idx].label);
+        .map((idx) => this.formatOptionAnswer(q, state, idx));
       if (state.freeTextValue !== null) labels.push(state.freeTextValue);
       return labels.join(", ");
     }
     if (state.freeTextValue !== null) return state.freeTextValue;
-    if (state.selectedIndex !== null)
-      return q.options[state.selectedIndex].label;
+    if (state.selectedIndex !== null) {
+      return this.formatOptionAnswer(q, state, state.selectedIndex);
+    }
     return null;
   }
 
@@ -397,34 +429,64 @@ export class AskUserQuestionComponent implements Component {
     this.tui.requestRender();
   }
 
-  private enterEditMode(): void {
+  private enterEditMode(index: number): void {
+    const q = this.questions[this.activeTab];
     const state = this.states[this.activeTab];
     state.inEditMode = true;
-    // Restore previous free-text value if any
-    if (state.freeTextValue !== null) {
-      this.editor.setText(state.freeTextValue);
-    } else {
-      this.editor.setText("");
-    }
+    state.editingIndex = index;
+    const existing =
+      index === q.options.length
+        ? state.freeTextValue
+        : state.details.get(index);
+    this.editor.setText(existing ?? "");
     this.invalidate();
     this.tui.requestRender();
   }
 
   private exitEditMode(save: boolean): void {
+    const q = this.questions[this.activeTab];
     const state = this.states[this.activeTab];
-    if (save) {
-      state.freeTextValue = this.editor.getText().trim();
-      // Free-text replaces any prior regular-option selection — clear the ✓ indicator
-      state.selectedIndex = null;
-    } else {
-      // Discard typed text — clear freeTextValue only if it was never confirmed
-      // (if confirmed, freeTextValue holds the answer — don't touch it)
-      if (!state.confirmed) {
-        state.freeTextValue = null;
+    const index = state.editingIndex;
+    const isOther = index === q.options.length;
+    const text = this.editor.getText().trim();
+
+    if (save && index !== null) {
+      if (isOther) {
+        state.freeTextValue = text || null;
+        if (!q.multiSelect) state.selectedIndex = null;
+        if (
+          !q.multiSelect &&
+          state.selectedIndex === null &&
+          state.freeTextValue === null
+        ) {
+          state.confirmed = false;
+        }
+        if (
+          q.multiSelect &&
+          state.selectedIndices.size === 0 &&
+          state.freeTextValue === null
+        ) {
+          state.confirmed = false;
+        }
+      } else if (text) {
+        state.details.set(index, text);
+        if (q.multiSelect) {
+          state.selectedIndices.add(index);
+        } else {
+          state.selectedIndex = index;
+          state.freeTextValue = null;
+        }
+      } else {
+        state.details.delete(index);
       }
+    } else if (!save && isOther && !state.confirmed) {
+      // Discard unsaved free-text while preserving a confirmed answer.
+      state.freeTextValue = null;
     }
+
     this.editor.setText("");
     state.inEditMode = false;
+    state.editingIndex = null;
     this.invalidate();
   }
 
@@ -482,13 +544,13 @@ export class AskUserQuestionComponent implements Component {
       if (q.multiSelect) {
         const labels = [...s.selectedIndices]
           .sort((a, b) => a - b)
-          .map((idx) => q.options[idx].label);
+          .map((idx) => this.formatOptionAnswer(q, s, idx));
         if (s.freeTextValue !== null) labels.push(s.freeTextValue);
         answers[q.question] = labels.join(", ");
       } else if (s.freeTextValue !== null) {
         answers[q.question] = s.freeTextValue;
       } else if (s.selectedIndex !== null) {
-        answers[q.question] = q.options[s.selectedIndex].label;
+        answers[q.question] = this.formatOptionAnswer(q, s, s.selectedIndex);
       }
     }
     return { questions: this.questions, answers, cancelled: false };
@@ -537,30 +599,13 @@ export class AskUserQuestionComponent implements Component {
         return;
       }
       if (matchesKey(data, Key.enter)) {
-        const text = this.editor.getText().trim();
-        if (text) {
-          this.exitEditMode(true);
-          // Multi-select: just return to options so user can still toggle checkboxes
-          // Single-select: auto-confirm since free-text is the only answer
-          if (!q.multiSelect) {
-            this.confirmAndAdvance();
-          } else {
-            this.tui.requestRender();
-          }
+        this.exitEditMode(true);
+        const answered = q.multiSelect
+          ? state.selectedIndices.size > 0 || state.freeTextValue !== null
+          : state.selectedIndex !== null || state.freeTextValue !== null;
+        if (!q.multiSelect && answered) {
+          this.confirmAndAdvance();
         } else {
-          // Empty text — clear any previously saved free-text answer
-          state.freeTextValue = null;
-          // If nothing else is selected, un-confirm so Submit tab blocks correctly.
-          // Multi-select: un-confirm only if no boxes are checked.
-          // Single-select: un-confirm only if no option is selected.
-          if (q.multiSelect) {
-            if (state.selectedIndices.size === 0) {
-              state.confirmed = false;
-            }
-          } else if (state.selectedIndex === null) {
-            state.confirmed = false;
-          }
-          this.exitEditMode(false);
           this.tui.requestRender();
         }
         return;
@@ -606,11 +651,14 @@ export class AskUserQuestionComponent implements Component {
     const opts = this.allOptions(q);
     const onOther = state.cursorIndex === opts.length - 1;
 
-    // "Type your own answer..." — Space or Tab opens the editor
-    // Enter confirms if there's already a saved free-text answer
+    // Tab opens detail editor for any option; Space still opens free-text on Other.
+    if (matchesKey(data, Key.tab)) {
+      this.enterEditMode(state.cursorIndex);
+      return;
+    }
     if (onOther) {
-      if (matchesKey(data, Key.space) || matchesKey(data, Key.tab)) {
-        this.enterEditMode();
+      if (matchesKey(data, Key.space)) {
+        this.enterEditMode(state.cursorIndex);
         return;
       }
       if (matchesKey(data, Key.enter) && state.freeTextValue !== null) {

@@ -95,7 +95,8 @@ Answers are returned as:
 | `Enter`          | Single-select option          | Confirm selection          |
 | `Space`          | Checkbox option               | Toggle selection           |
 | `Enter`          | Multi-select (with selection) | Confirm                    |
-| `Space` or `Tab` | "Type something..." row       | Open inline editor         |
+| `Tab`            | Any answer option             | Open detail editor         |
+| `Space`          | "Type something..." row       | Open free-text editor      |
 | `Enter`          | Editor (with text)            | Save and close             |
 | `Enter`          | Editor (empty)                | Clear saved text and close |
 | `Esc`            | Editor                        | Discard and close          |
@@ -109,6 +110,7 @@ Answers are returned as:
 
 - **Cursor ≠ selection** — moving the cursor does not select an answer. Only `Enter` (single-select) or `Space` (multi-select) records a choice.
 - **Auto-confirm on `→`** — navigating away from a multi-select question with selections auto-confirms it. Single-select requires explicit `Enter`.
+- **Option details** — press `Tab` on any answer option to add detail. Result uses `Option (detail)`; in multi-select, each detail stays beside its option.
 - **Free-text + checkboxes** — on multi-select questions, you can check boxes AND type custom text. Both are included in the answer, joined by `, `.
 - **Non-interactive sessions** — if called outside an interactive session (e.g. print mode), the tool disables itself for the rest of the session so the LLM won't retry.
 - **Undo free-text** — re-open the editor, clear the text, press `Enter`. The saved answer is cleared.
@@ -124,7 +126,7 @@ src/
   component.ts      — Interactive TUI component (pi-tui, no pi runtime needed)
   index.ts          — Extension entry point (registers the tool)
 tests/
-  component.test.ts — 108 unit tests (vitest)
+  component.test.ts — 111 unit tests (vitest)
 ```
 
 ---

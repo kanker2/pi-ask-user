@@ -15,7 +15,7 @@ Use this tool to:
 2. Diagnose knowledge, requirements, or constraints
 3. Run learning checks, surveys, or other questionnaires
 4. Collect choices before proceeding
-Each question must have 2–4 options. Users can always select "Other" to type a free-text answer, so do not include an "Other" option yourself.
+Each question must have 2–4 options. Users can press Tab on any option to add details; details return as Option (detail). Users can also select "Other" to type a free-text answer, so do not include an "Other" option yourself.
 Option labels should be concise (1–5 words).
 Set multiSelect: true when more than one option can validly apply at the same time.
 The header field is a short label (max 12 characters) used in the tab bar when showing multiple questions.
