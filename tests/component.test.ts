@@ -483,7 +483,7 @@ describe("handleInput — multi-select", () => {
 // ── handleInput — free-text mode ──────────────────────────────────────────────
 
 describe("handleInput — free-text mode", () => {
-  it("Space on 'Type your own answer...' enters edit mode — render shows ✎", () => {
+  it("Space on 'Type your own answer...' enters free-text edit mode", () => {
     const c = make([singleSelect]);
     // Navigate to last option
     for (let i = 0; i < 10; i++) c.handleInput(INPUT.down);
@@ -492,10 +492,10 @@ describe("handleInput — free-text mode", () => {
     expect(lines.some((l) => l.includes("✎"))).toBe(true);
   });
 
-  it("Space on 'Type your own answer...' also enters edit mode", () => {
+  it("Tab on 'Type your own answer...' enters free-text edit mode", () => {
     const c = make([singleSelect]);
     for (let i = 0; i < 10; i++) c.handleInput(INPUT.down);
-    c.handleInput(INPUT.space);
+    c.handleInput(INPUT.tab);
     const lines = c.render(80);
     expect(lines.some((l) => l.includes("✎"))).toBe(true);
   });
@@ -792,6 +792,21 @@ describe("full round-trip", () => {
 // ── option details ────────────────────────────────────────────────────────────
 
 describe("option details", () => {
+  it("renders detail editor inline beside the focused option", () => {
+    const c = make([singleSelect]);
+    const optionLine = () =>
+      c.render(80).find((line) => line.includes("PostgreSQL")) ?? "";
+
+    expect(optionLine()).not.toContain("(");
+    c.handleInput(INPUT.tab);
+    expect(optionLine()).toContain("PostgreSQL (");
+    expect(optionLine()).toContain("\u001b[7m");
+
+    for (const ch of "primary") c.handleInput(ch);
+    expect(optionLine()).toContain("PostgreSQL (primary");
+    expect(optionLine()).toContain(")");
+  });
+
   it("Tab adds detail to a single-select option", () => {
     let resolved: Result | null = null;
     const c = make([singleSelect], (r) => {
@@ -816,7 +831,7 @@ describe("option details", () => {
     c.handleInput(INPUT.tab);
     for (const ch of "OAuth") c.handleInput(ch);
     c.handleInput(INPUT.enter); // save detail and select Auth
-    expect(c.render(80).some((l) => l.includes('↳ "OAuth"'))).toBe(true);
+    expect(c.render(80).some((l) => l.includes("Auth (OAuth)"))).toBe(true);
 
     c.handleInput(INPUT.down);
     c.handleInput(INPUT.space); // select Search

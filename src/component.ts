@@ -109,6 +109,34 @@ export class AskUserQuestionComponent implements Component {
     ];
   }
 
+  private renderInlineEditorText(): string {
+    const lines = this.editor.getLines();
+    const cursor = this.editor.getCursor();
+    const text = lines.join(" ");
+    const cursorOffset =
+      lines
+        .slice(0, cursor.line)
+        .reduce((offset, line) => offset + line.length + 1, 0) + cursor.col;
+    const before = text.slice(0, cursorOffset);
+    const after = text.slice(cursorOffset);
+    const cursorChar = Array.from(after)[0] ?? " ";
+    return `${before}\x1b[7m${cursorChar}\x1b[0m${after.slice(cursorChar.length)}`;
+  }
+
+  private renderOptionLabel(
+    q: Question,
+    state: QuestionState,
+    index: number,
+    label: string,
+  ): string {
+    if (index === q.options.length) return label;
+    if (state.inEditMode && state.editingIndex === index) {
+      return `${label} (${this.renderInlineEditorText()})`;
+    }
+    const detail = state.details.get(index);
+    return detail === undefined ? label : `${label} (${detail})`;
+  }
+
   private allConfirmed(): boolean {
     return this.states.every((s) => s.confirmed);
   }
@@ -235,6 +263,7 @@ export class AskUserQuestionComponent implements Component {
       const opt = opts[i];
       const isSelected = i === state.cursorIndex;
       const isOther = opt.isOther === true;
+      const optionLabel = this.renderOptionLabel(q, state, i, opt.label);
       const prefix = isSelected ? t.fg("accent", ">") : " ";
 
       if (q.multiSelect && !isOther) {
@@ -242,7 +271,7 @@ export class AskUserQuestionComponent implements Component {
         const checked = state.selectedIndices.has(i);
         const box = checked ? t.fg("accent", "[✓]") : t.fg("dim", "[ ]");
         const labelColor = isSelected ? "accent" : "text";
-        add(`${prefix} ${box} ${t.fg(labelColor, `${i + 1}. ${opt.label}`)}`);
+        add(`${prefix} ${box} ${t.fg(labelColor, `${i + 1}. ${optionLabel}`)}`);
       } else if (isOther) {
         // "Type your own answer..." row — check/box matches sibling row format
         const hasFreeText = state.freeTextValue !== null && !state.inEditMode;
@@ -252,16 +281,16 @@ export class AskUserQuestionComponent implements Component {
           // Match multi-select box format: prefix + ' ' + box(3) + ' ' + label
           const box = hasFreeText ? t.fg("success", "[✓]") : t.fg("dim", "[ ]");
           add(
-            `${prefix} ${box} ${t.fg(labelColor, `${i + 1}. ${opt.label}`)}${suffix}`,
+            `${prefix} ${box} ${t.fg(labelColor, `${i + 1}. ${optionLabel}`)}${suffix}`,
           );
         } else {
           // Match single-select format: prefix + ' ' + check(1) + ' ' + label
           const check = hasFreeText ? t.fg("success", "✓") : " ";
           add(
-            `${prefix} ${check} ${t.fg(labelColor, `${i + 1}. ${opt.label}`)}${suffix}`,
+            `${prefix} ${check} ${t.fg(labelColor, `${i + 1}. ${optionLabel}`)}${suffix}`,
           );
         }
-        // Preview of saved text below, no ✓ here
+        // Free-text keeps its original preview instead of option-detail syntax.
         if (hasFreeText) {
           const indent = q.multiSelect ? "       " : "     ";
           const preview = truncateToWidth(
@@ -275,41 +304,29 @@ export class AskUserQuestionComponent implements Component {
         const isConfirmedChoice = state.selectedIndex === i;
         const check = isConfirmedChoice ? t.fg("success", "✓") : " ";
         const labelColor = isSelected ? "accent" : "text";
-        add(`${prefix} ${check} ${t.fg(labelColor, `${i + 1}. ${opt.label}`)}`);
+        add(
+          `${prefix} ${check} ${t.fg(labelColor, `${i + 1}. ${optionLabel}`)}`,
+        );
       }
 
-      // Description and saved detail (not for "Type your own answer...")
-      if (!isOther) {
+      // Description (not for "Type your own answer...")
+      if (!isOther && opt.description) {
         const indent = q.multiSelect ? "       " : "     ";
-        if (opt.description) {
-          const wrapped = wrapTextWithAnsi(
-            t.fg("muted", opt.description),
-            width - indent.length,
-          );
-          for (const line of wrapped) {
-            add(`${indent}${line}`);
-          }
-        }
-
-        const detail = state.details.get(i);
-        if (
-          detail !== undefined &&
-          !(state.inEditMode && state.editingIndex === i)
-        ) {
-          const preview = truncateToWidth(
-            detail,
-            Math.max(1, width - indent.length - 4),
-          );
-          add(`${indent}${t.fg("dim", `↳ "${preview}"`)}`);
+        const wrapped = wrapTextWithAnsi(
+          t.fg("muted", opt.description),
+          width - indent.length,
+        );
+        for (const line of wrapped) {
+          add(`${indent}${line}`);
         }
       }
     }
 
-    // Inline editor (when in edit mode)
-    if (state.inEditMode) {
+    // Other keeps its original editor below the options; regular option details
+    // stay inline with their option row.
+    if (state.inEditMode && state.editingIndex === q.options.length) {
       add("");
-      const editingOther = state.editingIndex === q.options.length;
-      add(t.fg("muted", editingOther ? " Your answer:" : " Details:"));
+      add(t.fg("muted", " Your answer:"));
       const editorLines = this.editor.render(width - 4);
       for (const line of editorLines) {
         add(` ${line}`);
@@ -320,7 +337,7 @@ export class AskUserQuestionComponent implements Component {
 
     // Footer help — context-sensitive based on cursor position
     if (state.inEditMode) {
-      add(t.fg("dim", " Enter submit · Esc back"));
+      add(t.fg("dim", " Enter save · Esc cancel"));
     } else {
       const onOther = state.cursorIndex === opts.length - 1;
       const tabHint = this.isSingle ? "" : " · ←→ switch tabs";
@@ -651,7 +668,7 @@ export class AskUserQuestionComponent implements Component {
     const opts = this.allOptions(q);
     const onOther = state.cursorIndex === opts.length - 1;
 
-    // Tab opens detail editor for any option; Space still opens free-text on Other.
+    // Tab opens inline details for regular options; Other keeps its free-text editor.
     if (matchesKey(data, Key.tab)) {
       this.enterEditMode(state.cursorIndex);
       return;
