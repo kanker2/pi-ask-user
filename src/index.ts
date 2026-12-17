@@ -61,10 +61,19 @@ Always use this tool instead of asking questions in plain text — it provides a
         };
       }
 
-      const result = await ctx.ui.custom<Result | null>(
-        (tui, theme, _kb, done) =>
-          new AskUserQuestionComponent(params.questions, tui, theme, done),
-      );
+      const label = params.title ?? params.questions[0]?.header ?? "Ask User";
+      // Herdr's Pi integration maps this event to the agent's blocked state.
+      pi.events.emit("herdr:blocked", { active: true, label });
+
+      let result: Result | null;
+      try {
+        result = await ctx.ui.custom<Result | null>(
+          (tui, theme, _kb, done) =>
+            new AskUserQuestionComponent(params.questions, tui, theme, done),
+        );
+      } finally {
+        pi.events.emit("herdr:blocked", { active: false, label });
+      }
 
       if (result === null || result.cancelled) {
         return {
