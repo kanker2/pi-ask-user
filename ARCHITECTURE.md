@@ -495,6 +495,10 @@ The header field is a short label (max 12 chars) shown in the tab bar.`,
 }
 ```
 
+### Herdr blocked state
+
+While `ctx.ui.custom()` waits for an answer, the extension emits `herdr:blocked` on Pi's shared event bus with `active: true`, then emits `active: false` in `finally`. Herdr's Pi integration maps this to its `blocked` agent state; the `finally` keeps cancellation and errors from leaving that state stuck. Without a Herdr listener, the event has no effect.
+
 ---
 
 ## tests/component.test.ts
